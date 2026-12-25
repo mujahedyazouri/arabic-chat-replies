@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640" font-family="Helvetica,Arial,sans-serif" role="img" aria-label="Six Arabic chat replies and what the library reads in each one">
+<rect width="1000" height="640" fill="#0f1115"/>
+<text x="40" y="50" fill="#b9bec8" font-size="17">The customer writes</text>
+<text x="500" y="50" fill="#b9bec8" font-size="17">The bot reads</text>
+<rect x="290" y="76" width="150" height="56" rx="16" fill="#1b1f27"/>
+<path d="M422 116 h18 v16 q0 8 -8 2 z" fill="#1b1f27"/>
+<text x="420" y="112" fill="#f2f2f2" font-size="23" direction="rtl" text-anchor="start" font-family="'Segoe UI','Geeza Pro',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif">لا مشكلة</text>
+<text x="500" y="101" fill="#7fd6a4" font-size="23" font-weight="bold">yes</text>
+<text x="500" y="126" fill="#b9bec8" font-size="16">It has a “no” in it and still means yes</text>
+<rect x="330" y="167" width="110" height="56" rx="16" fill="#1b1f27"/>
+<path d="M422 207 h18 v16 q0 8 -8 2 z" fill="#1b1f27"/>
+<text x="420" y="203" fill="#f2f2f2" font-size="23" direction="rtl" text-anchor="start" font-family="'Segoe UI','Geeza Pro',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif">نعم؟</text>
+<text x="500" y="192" fill="#e8c27a" font-size="23" font-weight="bold">unclear</text>
+<text x="500" y="217" fill="#b9bec8" font-size="16">With a question mark, “yes?” is “pardon?”</text>
+<rect x="110" y="258" width="330" height="56" rx="16" fill="#1b1f27"/>
+<path d="M422 298 h18 v16 q0 8 -8 2 z" fill="#1b1f27"/>
+<text x="420" y="294" fill="#f2f2f2" font-size="23" direction="rtl" text-anchor="start" font-family="'Segoe UI','Geeza Pro',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif">موافق بس بدي اعرف السعر</text>
+<text x="500" y="283" fill="#e8c27a" font-size="23" font-weight="bold">unclear</text>
+<text x="500" y="308" fill="#b9bec8" font-size="16">“I agree, but what is the price?” is not consent yet</text>
+<rect x="140" y="349" width="300" height="56" rx="16" fill="#1b1f27"/>
+<path d="M422 389 h18 v16 q0 8 -8 2 z" fill="#1b1f27"/>
+<text x="420" y="385" fill="#f2f2f2" font-size="23" direction="rtl" text-anchor="start" font-family="'Segoe UI','Geeza Pro',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif">خلص لا تبعثولي اي شي</text>
+<text x="500" y="374" fill="#f0908a" font-size="23" font-weight="bold">stop</text>
+<text x="500" y="399" fill="#b9bec8" font-size="16">A stop request counts anywhere in the reply</text>
+<rect x="320" y="440" width="120" height="56" rx="16" fill="#1b1f27"/>
+<path d="M422 480 h18 v16 q0 8 -8 2 z" fill="#1b1f27"/>
+<text x="420" y="476" fill="#f2f2f2" font-size="23" direction="rtl" text-anchor="start" font-family="'Segoe UI','Geeza Pro',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif">١ و ٣</text>
+<text x="500" y="465" fill="#9cc4f2" font-size="23" font-weight="bold">options 1 and 3</text>
+<text x="500" y="490" fill="#b9bec8" font-size="16">Arabic digits, more than one pick</text>
+<rect x="210" y="531" width="230" height="56" rx="16" fill="#1b1f27"/>
+<path d="M422 571 h18 v16 q0 8 -8 2 z" fill="#1b1f27"/>
+<text x="420" y="567" fill="#f2f2f2" font-size="23" direction="rtl" text-anchor="start" font-family="'Segoe UI','Geeza Pro',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif">٠٧٢٢٠٠٠٠٠٠</text>
+<text x="500" y="556" fill="#9cc4f2" font-size="23" font-weight="bold">+962722000000</text>
+<text x="500" y="581" fill="#b9bec8" font-size="16">Jordan’s new 0722 range is accepted</text>
+</svg>

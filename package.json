@@ -1,0 +1,16 @@
+{
+  "name": "arabic-chat-replies",
+  "version": "1.0.0",
+  "description": "Understand short Arabic replies in a chatbot: yes, no, stop, a number from a menu or a mobile number. One file, no dependencies, ready for the n8n Code node.",
+  "main": "arabic-chat-replies.js",
+  "files": ["arabic-chat-replies.js", "n8n-code-node.js"],
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "keywords": ["arabic", "chatbot", "whatsapp", "n8n", "levantine", "jordan", "text-normalization"],
+  "author": "Mujahed Yazouri (https://mujahedyazouri.com)",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/mujahedyazouri/arabic-chat-replies.git" }
+}

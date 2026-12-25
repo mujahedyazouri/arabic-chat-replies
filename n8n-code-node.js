@@ -1,0 +1,302 @@
+/**
+ * arabic-chat-replies
+ * Understand short Arabic replies in a chatbot: yes / no / stop, a number from
+ * a menu, or a mobile number. One file, no dependencies.
+ *
+ * Rule number one: when a reply is not clear, say so. The bot should ask again,
+ * never guess a "yes".
+ *
+ * MIT License. https://github.com/mujahedyazouri/arabic-chat-replies
+ */
+
+/* ---------- 1. Clean the text ---------- */
+
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits become 0-9. */
+function latinDigits(text) {
+  return String(text ?? '')
+    .replace(/[٠-٩]/g, (d) => ARABIC_DIGITS.indexOf(d))
+    .replace(/[۰-۹]/g, (d) => PERSIAN_DIGITS.indexOf(d));
+}
+
+/**
+ * One spelling for every reply: no diacritics, no stretched letters, one form
+ * of alef / yeh / teh marbuta, Latin digits, lower case, no punctuation.
+ */
+function normalizeArabic(text) {
+  return latinDigits(String(text ?? '').normalize('NFKC'))
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '') // invisible direction marks
+    .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g, '') // diacritics and tatweel
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ی/g, 'ي')
+    .replace(/ک/g, 'ك')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ء/g, '')
+    .toLowerCase()
+    .replace(/([^\d\s])\1{2,}/gu, '$1') // ايوااااا -> ايوا
+    .replace(/[^\p{L}\p{N}\p{Extended_Pictographic}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/* ---------- 2. Yes, no, stop or unclear ---------- */
+
+const phrases = (list) => new Set(list.map(normalizeArabic));
+
+// These contain "no" and still mean yes. They are checked first.
+const YES_WITH_NO = phrases([
+  'لا مانع', 'لا مانع عندي', 'ما عندي مانع', 'ما في مانع', 'مفيش مانع', 'ماعندي مانع',
+  'لا مشكلة', 'ما في مشكلة', 'مافي مشكلة', 'مش مشكلة', 'مفيش مشكلة', 'ما عندي مشكلة',
+  'ما فيها مشكلة', 'ما في اي مشكلة', 'مو مشكلة', 'بدون مشكلة', 'بلا مشكلة', 'لا يوجد مانع',
+  'لا يوجد لدي مانع', 'ليش لا', 'ليه لا', 'لم لا', 'اكيد ليش لا',
+  'no problem', 'why not',
+]);
+
+const YES = phrases([
+  'نعم', 'اه', 'آه', 'اي', 'إي', 'ايوه', 'أيوا', 'ايوة', 'ايه', 'اجل', 'أجل', 'بلى',
+  'تمام', 'ماشي', 'موافق', 'موافقة', 'موافقين', 'انا موافق', 'انا موافقة', 'اوافق', 'نوافق', 'أكيد',
+  'بالتأكيد', 'طبعا', 'اوك', 'اوكي', 'أوكيه', 'اوكى', 'حاضر', 'صح', 'صحيح', 'مضبوط',
+  'بدي', 'ابغى', 'عايز', 'اشترك', 'yes', 'yep', 'yeah', 'ok', 'okay', 'sure', 'y',
+  '👍', '✅', '👌',
+]);
+
+const NO = phrases([
+  'لا', 'لأ', 'لاء', 'كلا', 'لا شكرا', 'شكرا لا', 'مش موافق', 'مش موافقة', 'مو موافق',
+  'مو موافقة', 'غير موافق', 'غير موافقة', 'لست موافقا', 'لا اوافق', 'ما بوافق', 'ما بدي',
+  'لا ما بدي', 'ما بدي شي', 'ما بدي اشي', 'مابدي', 'بديش', 'ما بديش', 'اكيد لا', 'لا اكيد', 'طبعا لا',
+  'لا طبعا', 'مش عايز', 'مش عاوز', 'ما ابغى', 'ما ابي', 'لا اريد',
+  'مش هلأ', 'مش هسا', 'مو الحين', 'مش دلوقتي', 'ليس الان', 'مش مهتم', 'مش مهتمة',
+  'غير مهتم', 'مش تمام', 'مو تمام', 'مش صحيح', 'مو صحيح', 'مش صح', 'غلط', 'خطأ',
+  'no', 'nope', 'no thanks', 'no thank you', 'not now', 'n', '👎', '❌',
+]);
+
+const STOP = phrases([
+  'وقف', 'اوقف', 'توقف', 'وقفوا', 'ايقاف', 'إيقاف', 'الغاء', 'إلغاء', 'الغي', 'الغي الاشتراك',
+  'إلغاء الاشتراك', 'الغاء اشتراك', 'الغوا اشتراكي', 'لا ترسل', 'لا ترسلوا', 'لا ترسلولي',
+  'لا تبعث', 'لا تبعثوا', 'لا تبعثولي', 'ما تبعثولي', 'ما تبعتولي', 'ما تبعتوا', 'بطلوا تبعثوا',
+  'بطلوا تبعتولي', 'احذف رقمي', 'احذفوا رقمي', 'شيلوا رقمي', 'امسحوا رقمي', 'بلاش رسائل',
+  'وقفوا الرسائل', 'stop', 'stop sending', 'unsubscribe', 'cancel', 'opt out', 'remove me',
+  "don't send", "don't message me",
+]);
+
+// Politeness around the answer. It never changes the meaning.
+const POLITE = phrases([
+  'لو سمحت', 'لو سمحتي', 'لو سمحتوا', 'من فضلك', 'من فضلكم', 'رجاء', 'شكرا', 'شكرا كتير',
+  'شكرا الك', 'يسلمو', 'يعطيك العافية', 'الله يعطيك العافية', 'اخي', 'اختي', 'حبيبي', 'والله',
+  'please', 'thanks', 'thank you',
+]);
+
+function stripPolite(text) {
+  let out = ` ${text} `;
+  for (const p of [...POLITE].sort((a, b) => b.length - a.length)) {
+    out = out.split(` ${p} `).join(' ');
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+// "تماام", "لاا", "اهه": one doubled letter is a typing habit, not another word.
+const squeeze = (text) => text.replace(/([^\d\s])\1+/gu, '$1');
+const squeezed = (set) => new Set([...set].map(squeeze));
+const ANSWERS = [
+  ['stop', STOP, squeezed(STOP)],
+  ['yes', YES_WITH_NO, squeezed(YES_WITH_NO)],
+  ['no', NO, squeezed(NO)],
+  ['yes', YES, squeezed(YES)],
+];
+
+const STOP_PHRASES = [...STOP].filter((p) => p.includes(' '));
+
+/**
+ * 'yes' | 'no' | 'stop' | 'unclear'
+ * Yes and no need the WHOLE reply to be a known answer. "موافق بس بدي اعرف السعر"
+ * (I agree but I want to know the price) carries a condition, so it is 'unclear'.
+ * A stop phrase counts anywhere in the reply: people explain when they are annoyed.
+ */
+function readAnswer(text) {
+  const full = normalizeArabic(text).replace(/\ufe0f/g, '');
+  // "نعم؟" is "pardon?", "اي؟" is "which one?", "تمام؟" is "is that OK?"
+  const asks = /[?؟]/.test(String(text ?? ''));
+  for (const reply of [full, stripPolite(full)]) {
+    if (!reply) continue;
+    const words = reply.split(' ');
+    for (const [answer, known, knownSqueezed] of ANSWERS) {
+      const is = (t) => known.has(t) || knownSqueezed.has(squeeze(t));
+      if (!is(reply) && !words.every(is)) continue; // also "لا لا" and "اه تمام موافق"
+      return asks && known !== STOP && known !== YES_WITH_NO ? 'unclear' : answer;
+    }
+  }
+  const askedWhy = /(^|\s)(ليش|ليه|لماذا|why)(\s|$)/.test(full); // "why don't you send ...?"
+  if (!askedWhy && STOP_PHRASES.some((p) => ` ${full} `.includes(` ${p} `))) return 'stop';
+  return 'unclear';
+}
+
+/* ---------- 3. Numbers and menus ---------- */
+
+// Left out on purpose: "ست" is six and also "lady", "تمن" is eight and also "price".
+const UNITS = {
+  صفر: 0, واحد: 1, وحده: 1, اتنين: 2, اثنين: 2, اثنان: 2, تنتين: 2, تلاته: 3, ثلاثه: 3,
+  تلات: 3, ثلاث: 3, اربعه: 4, اربع: 4, خمسه: 5, خمس: 5, سته: 6, سبعه: 7, سبع: 7,
+  تمنيه: 8, تمانيه: 8, ثمانيه: 8, ثمان: 8, تسعه: 9, تسع: 9, عشره: 10, عشر: 10,
+  احدعش: 11, حداشر: 11, اتنعش: 12, اطنعش: 12, اتناشر: 12, تلتعش: 13, تلطعش: 13, تلتاشر: 13,
+  اربعتعش: 14, اربعطعش: 14, اربعتاشر: 14, خمستعش: 15, خمسطعش: 15, خمستاشر: 15,
+  ستعش: 16, سطعش: 16, ستاشر: 16, سبعتعش: 17, سبعطعش: 17, سبعتاشر: 17,
+  تمنتعش: 18, تمنطعش: 18, تمنتاشر: 18, تسعتعش: 19, تسعطعش: 19, تسعتاشر: 19,
+};
+const TENS = {
+  عشرين: 20, عشرون: 20, تلاتين: 30, ثلاثين: 30, ثلاثون: 30, اربعين: 40, اربعون: 40,
+  خمسين: 50, خمسون: 50, ستين: 60, ستون: 60, سبعين: 70, سبعون: 70, تمانين: 80, ثمانين: 80,
+  ثمانون: 80, تسعين: 90, تسعون: 90,
+};
+const ORDINALS = {
+  الاول: 1, الاولي: 1, التاني: 2, الثاني: 2, التانيه: 2, الثانيه: 2, التالت: 3,
+  الثالث: 3, التالته: 3, الثالثه: 3, الرابع: 4, الرابعه: 4, الخامس: 5, الخامسه: 5,
+  السادس: 6, السادسه: 6, السابع: 7, السابعه: 7, التامن: 8, الثامن: 8, التامنه: 8,
+  الثامنه: 8, التاسع: 9, التاسعه: 9, العاشر: 10, العاشره: 10,
+};
+// Without "ال" these need a noun after them: "تاني واحد" is the second one,
+// "تاني" alone is "again".
+const BARE_ORDINALS = {
+  اول: 1, تاني: 2, ثاني: 2, تالت: 3, ثالث: 3, رابع: 4, خامس: 5, سادس: 6, سابع: 7,
+  تامن: 8, ثامن: 8, تاسع: 9, عاشر: 10,
+};
+const AFTER_ORDINAL = new Set(['واحد', 'وحده', 'خيار', 'اختيار', 'رقم', 'نوع', 'قسم', 'option', 'one']);
+const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : null);
+
+// "ولا واحد" is none, "اي واحد" is any, "كل واحد" is each: not a 1.
+const NOT_A_ONE = new Set(['ولا', 'اي', 'كل', 'شي']);
+
+/**
+ * Every whole number in the reply, in order: digits, or words from 0 to 99.
+ * Seven digits or more is a phone or an order number, not a count: skipped.
+ */
+function readNumbers(text) {
+  const words = normalizeArabic(latinDigits(text)
+    .replace(/\ufe0f?\u20e3/g, ' ') // 2️⃣ is "2" + two signs
+    .replace(/\d+(?:[.\u066b]\d+)+/g, ' ')) // 2.5 is not a whole number
+    .replace(/(^|\s)و\s+(?=\S)/g, '$1و') // "خمسة و عشرين" is written both ways
+    .split(' ');
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const digits = w.match(/^و?(\d+)$/);
+    if (digits) {
+      if (digits[1].length < 7) out.push(Number(digits[1]));
+      continue;
+    }
+    const ordinal = own(BARE_ORDINALS, w);
+    if (ordinal !== null) {
+      if (AFTER_ORDINAL.has(words[i + 1])) { out.push(ordinal); i++; }
+      continue;
+    }
+    if ((w === 'واحد' || w === 'وحده') && NOT_A_ONE.has(words[i - 1])) continue;
+    const bare = w.length > 3 && w.startsWith('و') && own(UNITS, w) === null ? w.slice(1) : w;
+    const unit = own(UNITS, bare);
+    const next = words[i + 1] || '';
+    const nextTen = next.startsWith('و') ? own(TENS, next.slice(1)) : null;
+    if (unit !== null && unit > 0 && unit < 10 && nextTen !== null) {
+      out.push(nextTen + unit); // خمسة وعشرين
+      i++;
+      continue;
+    }
+    const value = unit ?? own(TENS, bare) ?? own(ORDINALS, bare);
+    if (value !== null) out.push(value);
+  }
+  return out;
+}
+
+// "مش 3", "ما بدي مطاعم", "كلهم الا 3": the reply names what to leave OUT.
+const NEGATION = /(^|\s)(لا|ولا|ما|مش|مو|مب|بدون|بلا|بلاش|غير|الا|عدا|ماعدا|باستثنا|no|not|without|except)(\s|$)/;
+
+/** The one number in the reply, or null: none, more than one, or a "not". */
+function readNumber(text) {
+  const reply = normalizeArabic(text);
+  if (NEGATION.test(reply)) return null;
+  const found = readNumbers(text);
+  if (found.length === 1) return found[0];
+  // "واحد واحد" is still 1. "واحد كبير وواحد صغير" is two things: ask.
+  const repeated = found.length > 1 && new Set(reply.split(' ')).size === 1;
+  return repeated ? found[0] : null;
+}
+
+const ALL = phrases([
+  'الكل', 'كلهم', 'كله', 'كلها', 'كل شي', 'كل اشي', 'كل شيء', 'الجميع', 'جميعها', 'كل الخيارات',
+  'كل الاقسام', 'كل العروض', 'all', 'all of them', 'everything',
+]);
+
+/**
+ * What did they pick from a numbered menu? Options are plain labels.
+ * Returns { picks: [{ number, label }], rejected: [numbers not on the menu] }.
+ * Both empty means: ask again.
+ */
+function readChoices(text, options) {
+  const labels = options.map((o) => normalizeArabic(o));
+  const reply = normalizeArabic(text);
+  const pick = (i) => ({ number: i + 1, label: options[i] });
+
+  const exact = reply ? labels.indexOf(reply) : -1;
+  if (exact !== -1) return { picks: [pick(exact)], rejected: [] };
+  if (ALL.has(stripPolite(reply))) return { picks: options.map((_, i) => pick(i)), rejected: [] };
+  if (NEGATION.test(reply)) return { picks: [], rejected: [] };
+
+  const numbers = [...new Set(readNumbers(text))];
+  if (numbers.length) {
+    const onMenu = (n) => n >= 1 && n <= options.length;
+    return { picks: numbers.filter(onMenu).map((n) => pick(n - 1)), rejected: numbers.filter((n) => !onMenu(n)) };
+  }
+  const padded = ` ${reply} `;
+  const named = labels.map((label, i) => (
+    label && ['', 'و', 'ال', 'وال'].some((p) => padded.includes(` ${p}${label} `)) ? pick(i) : null
+  )).filter(Boolean);
+  return { picks: named, rejected: [] };
+}
+
+/* ---------- 4. Mobile numbers ---------- */
+
+// National mobile number without the leading 0. Format only: it cannot tell
+// whether a number is in use.
+const MOBILE = {
+  JO: { code: '962', pattern: /^7(?:[789]\d|22)\d{6}$/ }, // 077, 078, 079 and 0722 (since Nov 2026)
+  SA: { code: '966', pattern: /^5\d{8}$/ },
+  AE: { code: '971', pattern: /^5\d{8}$/ },
+  EG: { code: '20', pattern: /^1[0125]\d{8}$/ },
+};
+
+/** "٠٧٩ ٠٠٠ ٠٠٠٠" -> "+962790000000". Returns null when the format is wrong. */
+function readMobile(text, country = 'JO') {
+  const rule = MOBILE[country];
+  if (!rule) throw new Error(`No mobile rule for "${country}". Add it to MOBILE.`);
+  let n = latinDigits(String(text ?? '').normalize('NFKC'))
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .replace(/[\s().\-–/]/g, '');
+  if (!/^\+?\d+$/.test(n)) return null;
+  n = n.replace(/^\+/, '').replace(/^00/, '');
+  if (n.startsWith(rule.code)) n = n.slice(rule.code.length);
+  n = n.replace(/^0/, '');
+  return rule.pattern.test(n) ? `+${rule.code}${n}` : null;
+}
+
+/* ---------- n8n: change these three lines, then connect the node ---------- */
+
+const TEXT_FIELD = 'message';                        // the field with the customer's reply
+const MENU = ['First option', 'Second option'];      // the numbered menu you sent, in order
+const COUNTRY = 'JO';                                // JO, SA, AE or EG
+
+return $input.all().map((item) => {
+  const text = item.json[TEXT_FIELD];
+  const choice = readChoices(text, MENU);
+  return {
+    json: {
+      ...item.json,
+      answer: readAnswer(text),                      // yes | no | stop | unclear
+      number: readNumber(text),
+      picks: choice.picks.map((p) => p.label),
+      not_on_menu: choice.rejected,
+      mobile: readMobile(text, COUNTRY),
+    },
+  };
+});
