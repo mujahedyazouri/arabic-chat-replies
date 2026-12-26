@@ -92,6 +92,14 @@ test('mobile numbers', () => {
   assert.equal(readMobile('٠٥٠٠٠٠٠٠٠٠', 'AE'), '+971500000000');
   assert.equal(readMobile('01000000000', 'EG'), '+201000000000');
   assert.equal(readMobile('+20 100 000 0000', 'EG'), '+201000000000');
+  // Kuwait: eight digits, no leading zero. 41 is a mobile range that many forms reject.
+  assert.equal(readMobile('50000000', 'KW'), '+96550000000');
+  assert.equal(readMobile('٦٠٠٠ ٠٠٠٠', 'KW'), '+96560000000');
+  assert.equal(readMobile('41000000', 'KW'), '+96541000000');
+  assert.equal(readMobile('+965 9000 0000', 'KW'), '+96590000000');
+  assert.equal(readMobile('96500000', 'KW'), '+96596500000'); // a local number that starts like the country code
+  assert.equal(readMobile('96596500000', 'KW'), '+96596500000');
+  for (const bad of ['20000000', '42000000', '5000000', '500000000', '+96520000000']) assert.equal(readMobile(bad, 'KW'), null, bad);
   assert.throws(() => readMobile('0790000000', 'XX'));
 });
 

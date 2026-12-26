@@ -264,6 +264,7 @@ const MOBILE = {
   SA: { code: '966', pattern: /^5\d{8}$/ },
   AE: { code: '971', pattern: /^5\d{8}$/ },
   EG: { code: '20', pattern: /^1[0125]\d{8}$/ },
+  KW: { code: '965', pattern: /^(?:41\d{6}|[569]\d{7})$/ }, // 5, 6, 9 and the 41 range (CITRA plan, 2023)
 };
 
 /** "٠٧٩ ٠٠٠ ٠٠٠٠" -> "+962790000000". Returns null when the format is wrong. */
@@ -274,10 +275,16 @@ function readMobile(text, country = 'JO') {
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
     .replace(/[\s().\-–/]/g, '');
   if (!/^\+?\d+$/.test(n)) return null;
+  const international = /^(?:\+|00)/.test(n);
   n = n.replace(/^\+/, '').replace(/^00/, '');
-  if (n.startsWith(rule.code)) n = n.slice(rule.code.length);
-  n = n.replace(/^0/, '');
-  return rule.pattern.test(n) ? `+${rule.code}${n}` : null;
+  const local = (v) => v.replace(/^0/, '');
+  const tries = [];
+  // A local number can begin with the same digits as the country code (Kuwait: 965xxxxx),
+  // so a number written without + or 00 is tried as it stands first.
+  if (!international) tries.push(local(n));
+  if (n.startsWith(rule.code)) tries.push(local(n.slice(rule.code.length)));
+  const hit = tries.find((v) => rule.pattern.test(v));
+  return hit ? `+${rule.code}${hit}` : null;
 }
 
 if (typeof module !== 'undefined' && module.exports) {

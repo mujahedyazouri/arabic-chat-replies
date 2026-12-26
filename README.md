@@ -55,7 +55,9 @@ readMobile('0722000000');                      // '+962722000000'
 
 ## A new prefix in Jordan
 
-Jordanian mobile numbers started with 077, 078 or 079 for years. In November 2026 Zain added [a new range that starts with 0722](https://en.wikipedia.org/wiki/Telephone_numbers_in_Jordan). A form that only accepts the three old prefixes now turns those customers away. This file accepts the new range. It also has rules for Saudi Arabia, the UAE and Egypt, and adding a country is one line.
+Jordanian mobile numbers started with 077, 078 or 079 for years. In November 2026 Zain added [a new range that starts with 0722](https://en.wikipedia.org/wiki/Telephone_numbers_in_Jordan). A form that only accepts the three old prefixes now turns those customers away. This file accepts the new range. It also has rules for Saudi Arabia, the UAE, Egypt and Kuwait, and adding a country is one line.
+
+Kuwait has the same kind of trap. Most forms accept eight digits that start with 5, 6 or 9. The [national numbering plan](https://citra.gov.kw/sites/en/LegalReferences/Kuwait_Number_Plan.pdf) also lists the range that starts with 41 as valid, and this file accepts it. A Kuwaiti number can even begin with 965, the same digits as the country code, so `96500000` is read as a local number and not cut in half.
 
 ## What it leaves out on purpose
 
