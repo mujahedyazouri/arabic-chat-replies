@@ -265,6 +265,12 @@ const MOBILE = {
   AE: { code: '971', pattern: /^5\d{8}$/ },
   EG: { code: '20', pattern: /^1[0125]\d{8}$/ },
   KW: { code: '965', pattern: /^(?:41\d{6}|[569]\d{7})$/ }, // 5, 6, 9 and the 41 range (CITRA plan, 2023)
+  // Qatar, Bahrain and Oman: eight digits, no leading zero. The mobile ranges are the ones in
+  // Google's libphonenumber metadata 9.0.46 (December 2026).
+  QA: { code: '974', pattern: /^[3567]\d{7}$/ },
+  // Bahrain shares the 66 block: 666x is mobile, 660x is a landline.
+  BH: { code: '973', pattern: /^(?:3(?:[0-79]\d|8[0-57-9])\d|6(?:3(?:00|33|6[16])|441|6(?:3[03-9]|[69]\d|7[0-689])))\d{4}$/ },
+  OM: { code: '968', pattern: /^(?:(?:7[124-9]|9[1-9])\d{6}|90[1-9]\d{5}|1505\d{4})$/ },
 };
 
 /** "٠٧٩ ٠٠٠ ٠٠٠٠" -> "+962790000000". Returns null when the format is wrong. */

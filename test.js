@@ -100,6 +100,24 @@ test('mobile numbers', () => {
   assert.equal(readMobile('96500000', 'KW'), '+96596500000'); // a local number that starts like the country code
   assert.equal(readMobile('96596500000', 'KW'), '+96596500000');
   for (const bad of ['20000000', '42000000', '5000000', '500000000', '+96520000000']) assert.equal(readMobile(bad, 'KW'), null, bad);
+  // Qatar: eight digits that start with 3, 5, 6 or 7. Landlines start with 4.
+  assert.equal(readMobile('33123456', 'QA'), '+97433123456');
+  assert.equal(readMobile('٥٥١٢ ٣٤٥٦', 'QA'), '+97455123456');
+  assert.equal(readMobile('+974 6612 3456', 'QA'), '+97466123456');
+  assert.equal(readMobile('0097477123456', 'QA'), '+97477123456');
+  for (const bad of ['44123456', '23123456', '3312345', '331234567', '+97444123456']) assert.equal(readMobile(bad, 'QA'), null, bad);
+  // Bahrain: 3xxx xxxx, and only parts of the 6 block. 666x is mobile, 660x is a landline.
+  assert.equal(readMobile('36001234', 'BH'), '+97336001234');
+  assert.equal(readMobile('٣٩١٢ ٣٤٥٦', 'BH'), '+97339123456');
+  assert.equal(readMobile('+973 6661 2345', 'BH'), '+97366612345');
+  for (const bad of ['17123456', '66012345', '38612345', '3600123', '360012345']) assert.equal(readMobile(bad, 'BH'), null, bad);
+  // Oman: 7x and 9x. A local number can start with 968, like the country code.
+  assert.equal(readMobile('92123456', 'OM'), '+96892123456');
+  assert.equal(readMobile('٧٢١٢ ٣٤٥٦', 'OM'), '+96872123456');
+  assert.equal(readMobile('+968 9012 3456', 'OM'), '+96890123456');
+  assert.equal(readMobile('96812345', 'OM'), '+96896812345');
+  assert.equal(readMobile('96892123456', 'OM'), '+96892123456');
+  for (const bad of ['24123456', '73123456', '90012345', '9212345', '921234567']) assert.equal(readMobile(bad, 'OM'), null, bad);
   assert.throws(() => readMobile('0790000000', 'XX'));
 });
 

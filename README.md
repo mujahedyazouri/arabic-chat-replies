@@ -51,13 +51,16 @@ readNumber('خمسة وعشرين');                    // 25
 readChoices('١ و ٣', ['Food', 'Clothes', 'Toys']);
 // { picks: [{ number: 1, label: 'Food' }, { number: 3, label: 'Toys' }], rejected: [] }
 readMobile('0722000000');                      // '+962722000000'
+readMobile('٣٣١٢ ٣٤٥٦', 'QA');                 // '+97433123456'
 ```
 
 ## A new prefix in Jordan
 
-Jordanian mobile numbers started with 077, 078 or 079 for years. In November 2026 Zain added [a new range that starts with 0722](https://en.wikipedia.org/wiki/Telephone_numbers_in_Jordan). A form that only accepts the three old prefixes now turns those customers away. This file accepts the new range. It also has rules for Saudi Arabia, the UAE, Egypt and Kuwait, and adding a country is one line.
+Jordanian mobile numbers started with 077, 078 or 079 for years. In November 2026 Zain added [a new range that starts with 0722](https://en.wikipedia.org/wiki/Telephone_numbers_in_Jordan). A form that only accepts the three old prefixes now turns those customers away. This file accepts the new range. It also has rules for Saudi Arabia, the UAE, Egypt, Kuwait, Qatar, Bahrain and Oman, and adding a country is one line.
 
 Kuwait has the same kind of trap. Most forms accept eight digits that start with 5, 6 or 9. The [national numbering plan](https://citra.gov.kw/sites/en/LegalReferences/Kuwait_Number_Plan.pdf) also lists the range that starts with 41 as valid, and this file accepts it. A Kuwaiti number can even begin with 965, the same digits as the country code, so `96500000` is read as a local number and not cut in half.
+
+Qatar, Bahrain and Oman use eight digits with no leading zero, and two of them have a trap too. In Bahrain the block that starts with 66 is shared: `6661 2345` is a mobile and `6601 2345` is a landline, so "starts with 3 or 6" is not a rule. In Oman a mobile can begin with 968, the same digits as the country code, so `96812345` is read as a local number. These three rules follow the mobile ranges in the metadata of [Google's libphonenumber](https://github.com/google/libphonenumber) (version 9.0.46, December 2026).
 
 ## What it leaves out on purpose
 

@@ -10,7 +10,7 @@ const footer = `/* ---------- n8n: change these three lines, then connect the no
 
 const TEXT_FIELD = 'message';                        // the field with the customer's reply
 const MENU = ['First option', 'Second option'];      // the numbered menu you sent, in order
-const COUNTRY = 'JO';                                // JO, SA, AE, EG or KW
+const COUNTRY = 'JO';                                // JO, SA, AE, EG, KW, QA, BH or OM
 
 return $input.all().map((item) => {
   const text = item.json[TEXT_FIELD];
