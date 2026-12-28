@@ -1,7 +1,7 @@
 {
   "name": "arabic-chat-replies",
-  "version": "1.2.0",
-  "description": "Understand short Arabic replies in a chatbot: yes, no, stop, a number from a menu or a mobile number. One file, no dependencies, ready for the n8n Code node.",
+  "version": "1.3.0",
+  "description": "Understand short Arabic replies in a chatbot: yes, no, stop, a number from a menu, a mobile number or opening days. One file, no dependencies, ready for the n8n Code node.",
   "main": "arabic-chat-replies.js",
   "files": ["arabic-chat-replies.js", "n8n-code-node.js"],
   "scripts": {

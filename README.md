@@ -2,11 +2,11 @@
 
 `Open source` · `No dependencies` · `Ready for the n8n Code node`
 
-Understand the short replies people really send to a chatbot in Arabic: yes, no, stop, a number from a menu, or a mobile number.
+Understand the short replies people really send to a chatbot in Arabic: yes, no, stop, a number from a menu, a mobile number, or the days a shop is open.
 
 ![Six Arabic replies and what the library reads in each one](preview.svg)
 
-> **بالعربي:** ملف واحد يفهم ردود الزبائن القصيرة في بوتات المحادثة: نعم، لا، إيقاف، رقم من قائمة، أو رقم موبايل. يقرأ الأرقام العربية والكلمات المحكية، وإذا كان الرد غير واضح يقول إنه غير واضح ولا يخمّن.
+> **بالعربي:** ملف واحد يفهم ردود الزبائن القصيرة في بوتات المحادثة: نعم، لا، إيقاف، رقم من قائمة، رقم موبايل، أو أيام الدوام. يقرأ الأرقام العربية والكلمات المحكية، وإذا كان الرد غير واضح يقول إنه غير واضح ولا يخمّن.
 
 ## The problem
 
@@ -32,6 +32,7 @@ If the question was about marketing messages, a wrong "yes" is a real problem. S
 | `خمسة و عشرين` | twenty-five | `25` |
 | `كلهم الا 3` | all except 3 | nothing picked, ask again |
 | `٠٧٩ ٠٠٠ ٠٠٠٠` | a Jordanian mobile number | `+962790000000` |
+| `كل يوم ما عدا الجمعة` | every day except Friday | Saturday to Thursday |
 
 ## Use it in n8n
 
@@ -39,12 +40,12 @@ If the question was about marketing messages, a wrong "yes" is a real problem. S
 2. Change the three lines at the bottom: the field that holds the message, your menu, and the country.
 3. Put a **Switch** node after it on `answer`. Send `unclear` back to the question.
 
-Every item keeps its own fields and gets `answer`, `number`, `picks`, `not_on_menu` and `mobile`.
+Every item keeps its own fields and gets `answer`, `number`, `picks`, `not_on_menu`, `mobile` and `days`.
 
 ## Use it in Node.js
 
 ```js
-const { readAnswer, readNumber, readChoices, readMobile } = require('./arabic-chat-replies.js');
+const { readAnswer, readNumber, readChoices, readMobile, readDays } = require('./arabic-chat-replies.js');
 
 readAnswer('لا مشكلة');                       // 'yes'
 readNumber('خمسة وعشرين');                    // 25
@@ -52,6 +53,7 @@ readChoices('١ و ٣', ['Food', 'Clothes', 'Toys']);
 // { picks: [{ number: 1, label: 'Food' }, { number: 3, label: 'Toys' }], rejected: [] }
 readMobile('0722000000');                      // '+962722000000'
 readMobile('٣٣١٢ ٣٤٥٦', 'QA');                 // '+97433123456'
+readDays('من الأحد للخميس');                   // ['sun', 'mon', 'tue', 'wed', 'thu']
 ```
 
 ## A new prefix in Jordan
@@ -61,6 +63,14 @@ Jordanian mobile numbers started with 077, 078 or 079 for years. In November 202
 Kuwait has the same kind of trap. Most forms accept eight digits that start with 5, 6 or 9. The [national numbering plan](https://citra.gov.kw/sites/en/LegalReferences/Kuwait_Number_Plan.pdf) also lists the range that starts with 41 as valid, and this file accepts it. A Kuwaiti number can even begin with 965, the same digits as the country code, so `96500000` is read as a local number and not cut in half.
 
 Qatar, Bahrain and Oman use eight digits with no leading zero, and two of them have a trap too. In Bahrain the block that starts with 66 is shared: `6661 2345` is a mobile and `6601 2345` is a landline, so "starts with 3 or 6" is not a rule. In Oman a mobile can begin with 968, the same digits as the country code, so `96812345` is read as a local number. These three rules follow the mobile ranges in the metadata of [Google's libphonenumber](https://github.com/google/libphonenumber) (version 9.0.46, December 2026).
+
+## Which days are you open?
+
+People answer this in their own way: `من السبت للخميس` (Saturday to Thursday), `كل يوم ما عدا الجمعة` (every day except Friday), `كل سبت وخميس` (every Saturday and Thursday). `readDays` turns each one into a list of days, and it steps over the hours when they come in the same message.
+
+It exists because of a test chat with our own WhatsApp bot. The bot asked for the opening days and hours. The first message had the hours, and `كل يوم ما عدا الجمعة` came a moment later as a second message. The bot had already moved on to the next question and dropped it. So if you use this, **let the answer to your last question grow for one more message** before you close it.
+
+When a part is not clear, such as `الجمعة عطلة` (Friday is off) or `باقي الايام` (the other days), the result is `null` and your bot asks again. The hours themselves are not read.
 
 ## What it leaves out on purpose
 
@@ -77,7 +87,7 @@ Qatar, Bahrain and Oman use eight digits with no leading zero, and two of them h
 
 ## Tests
 
-106 example replies for yes, no, stop and unclear, plus numbers, menus and mobile formats. They run on every push.
+106 example replies for yes, no, stop and unclear, plus numbers, menus, mobile formats and days of the week. They run on every push.
 
 ```
 npm test

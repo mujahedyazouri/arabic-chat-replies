@@ -1,7 +1,7 @@
 /**
  * arabic-chat-replies
  * Understand short Arabic replies in a chatbot: yes / no / stop, a number from
- * a menu, or a mobile number. One file, no dependencies.
+ * a menu, a mobile number, or the days a shop is open. One file, no dependencies.
  *
  * Rule number one: when a reply is not clear, say so. The bot should ask again,
  * never guess a "yes".
@@ -293,8 +293,107 @@ function readMobile(text, country = 'JO') {
   return hit ? `+${rule.code}${hit}` : null;
 }
 
+/* ---------- 5. Days of the week ---------- */
+
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']; // the order of JavaScript's getDay()
+const DAY_WORDS = {
+  احد: 0, اثنين: 1, اتنين: 1, تنين: 1, ثلاثا: 2, تلاتا: 2, اربعا: 3, خميس: 4, جمعه: 5, سبت: 6,
+};
+const EXCEPT = /\s(?:ما عدا|ماعدا|عدا|الا|باستثنا|ما خلا)\s/;
+const UNTIL = new Set(['ل', 'لل', 'الي', 'لحد', 'لغايه', 'حتي', 'لعند', 'to', '-']);
+// Words that can stand around the days without changing them: hours and politeness.
+const AROUND_DAYS = phrases([
+  'من', 'يوم', 'ايام', 'الايام', 'كل', 'الاسبوع', 'اسبوع', 'الساعة', 'ساعة', 'ساعات', 'صباحا', 'الصبح', 'الصباح', 'ص',
+  'مساء', 'المسا', 'المساء', 'م', 'الظهر', 'ظهرا', 'العصر', 'عصرا', 'المغرب', 'العشاء', 'بالليل', 'الليل', 'ليلا',
+  'دوامنا', 'الدوام', 'دوام', 'فاتحين', 'مفتوح', 'مفتوحين', 'بنفتح', 'نفتح', 'المحل', 'احنا', 'نحن',
+]);
+const EVERY_DAY = phrases(['كل يوم', 'كل الايام', 'كل ايام الاسبوع', 'طول الاسبوع', 'طوال الاسبوع', 'يوميا', 'every day', 'daily']);
+
+/** One word -> { day, until } or null. "للخميس" is "until Thursday". */
+function dayWord(word, before) {
+  const m = word.match(/^و?(لل|ل|بال|ب|ال)?(.+)$/);
+  const day = m && own(DAY_WORDS, m[2]);
+  if (day === null || day === undefined) return null;
+  // Without "ال", "احد" is also "anyone" and "اثنين" is also "two": it needs "كل" or "يوم" before it.
+  if (!/^(?:لل|بال|ال)$/.test(m[1] || '') && !/^و?(?:كل|يوم)$/.test(before || '')) return null;
+  return { day, until: m[1] === 'لل' };
+}
+
+/** The days named in one part of the reply. null when a word is not understood. */
+function daysIn(part) {
+  let text = ` ${part} `;
+  const found = new Set();
+  for (const p of [...EVERY_DAY].sort((a, b) => b.length - a.length)) {
+    text = text.replace(new RegExp(` ${p}(?= (\\S*))`, 'g'), (all, next) => {
+      if (!next.startsWith('و') && dayWord(next, 'يوم')) return all; // "كل يوم جمعة" is every Friday, not every day
+      DAYS.forEach((_, i) => found.add(i));
+      return '';
+    });
+  }
+  const words = text.trim().split(' ').filter(Boolean);
+  let last = null; // the day just read, while a range can still follow it
+  let range = false;
+  let every = false;
+  let from = false; // "from Thursday" needs an end
+  for (let i = 0; i < words.length; i++) {
+    const again = every && last !== null && words[i].startsWith('و'); // "كل سبت وخميس"
+    // "كل واحد" is "each one", "كل سبت واحد" is "every Saturday and Sunday"
+    const hit = words[i] === 'واحد' && !again ? null : dayWord(words[i], again ? 'كل' : words[i - 1]);
+    if (/^و?كل$/.test(words[i])) every = true;
+    if (hit) {
+      if (last !== null && (range || hit.until)) {
+        from = false;
+        for (let d = last; d !== hit.day; d = (d + 1) % 7) found.add(d);
+      } else if (range || hit.until) {
+        return null; // "until Thursday", and no first day
+      } else if (/^و?من$/.test(words[words[i - 1] === 'يوم' ? i - 2 : i - 1] || '')) {
+        from = true;
+      }
+      found.add(hit.day);
+      last = hit.day;
+      range = false;
+    } else if (UNTIL.has(words[i])) {
+      if (i === words.length - 1) return null;
+      range = dayWord(words[i + 1] || '', words[i]) !== null || words[i + 1] === 'يوم';
+    } else if (words[i] === 'يوم') {
+      continue; // "من يوم السبت ليوم الخميس"
+    } else if (words[i] === 'ليوم') {
+      range = true;
+    } else if (/^[ول]?\d+$/.test(words[i]) || AROUND_DAYS.has(words[i]) || AROUND_DAYS.has(words[i].replace(/^و/, '')) || own(UNITS, words[i].replace(/^(?:و?ال|لل|ل)/, '')) !== null
+      || own(ORDINALS, words[i].replace(/^(?:و|ب|لل|ل(?!ل))?(?:ال)?/, 'ال')) !== null) {
+      last = null;
+    } else {
+      return null;
+    }
+  }
+  return range || from ? null : found;
+}
+
+/**
+ * "كل يوم ما عدا الجمعة" -> ['sun', 'mon', 'tue', 'wed', 'thu', 'sat']
+ * For the answer to "which days are you open?". Returns null when a part of the
+ * reply is not understood ("الجمعة عطلة", "باقي الايام"): ask again.
+ */
+function readDays(text) {
+  if (/[?؟]/.test(String(text ?? ''))) return null;
+  const reply = stripPolite(normalizeArabic(String(text ?? '').replace(/(\d|[٠-٩]|\p{L})\s*[-–—]\s*/gu, '$1 ل ').replace(/[:٫]\s*(?=\d|[٠-٩])/g, '')))
+    .replace(/(^|\s)و\s+(?=\S)/g, '$1و')
+    .replace(/(^|\s)لـ?\s+(?=ال)/g, '$1ل ');
+  const parts = ` ${reply} `.split(EXCEPT);
+  if (!reply || parts.length > 2) return null;
+  const open = daysIn(parts[0].trim());
+  if (!open || !open.size) return null;
+  if (parts.length === 2) {
+    const closed = daysIn(parts[1].trim());
+    if (!closed || !closed.size) return null;
+    closed.forEach((d) => open.delete(d));
+    if (!open.size) return null;
+  }
+  return DAYS.filter((_, i) => open.has(i));
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    latinDigits, normalizeArabic, readAnswer, readNumber, readNumbers, readChoices, readMobile, MOBILE,
+    latinDigits, normalizeArabic, readAnswer, readNumber, readNumbers, readChoices, readMobile, readDays, MOBILE,
   };
 }

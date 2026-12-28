@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  latinDigits, normalizeArabic, readAnswer, readNumber, readNumbers, readChoices, readMobile,
+  latinDigits, normalizeArabic, readAnswer, readNumber, readNumbers, readChoices, readMobile, readDays,
 } = require('./arabic-chat-replies.js');
 
 test('one spelling for every reply', () => {
@@ -121,6 +121,32 @@ test('mobile numbers', () => {
   assert.throws(() => readMobile('0790000000', 'XX'));
 });
 
+test('days of the week', () => {
+  const is = (text, days) => assert.deepEqual(readDays(text), days && (days === 'all' ? 'sun mon tue wed thu fri sat' : days).split(' '), text);
+  is('كل يوم ما عدا الجمعة', 'sun mon tue wed thu sat');
+  is('كل يوم إلا الجمعة والسبت', 'sun mon tue wed thu');
+  is('من السبت للخميس', 'sun mon tue wed thu sat');
+  is('من السبت إلى الخميس من ٩ الصبح لـ ٧ المسا', 'sun mon tue wed thu sat');
+  is('من ٩ ل ٧ من الأحد للخميس', 'sun mon tue wed thu');
+  is('من يوم الأحد ليوم الأربعاء', 'sun mon tue wed');
+  is('السبت - الأربعاء', 'sun mon tue wed sat');
+  is('السبت والاثنين و الأربعاء', 'mon wed sat');
+  is('من السبت للخميس ما عدا الثلاثاء', 'sun mon wed thu sat');
+  is('يوميا من التاسعة صباحا حتى السابعة مساء', 'all');
+  is('كل يوم', 'all');
+  is('كل يوم جمعة', 'fri');
+  is('كل سبت وخميس', 'thu sat');
+  is('كل يوم والخميس من ٢', 'all');
+  is('من السبت للاثنين ومن الأربعاء للخميس', 'sun mon wed thu sat');
+  is('كل يوم من التاسعة حتى الخامسة', 'all');
+  is('الجمعة لو سمحت', 'fri');
+  is('السبت من 9 ل 5 والاثنين من 10 ل 6', 'mon sat');
+  is('من 9:30 ل 7 كل يوم ما عدا الجمعة', 'sun mon tue wed thu sat');
+  // Not clear, so ask again.
+  for (const text of ['الجمعة عطلة', 'مش الجمعة', 'ما عدا الجمعة', 'للخميس', 'باقي الايام', 'من الخميس', 'السبت لحد', 'كل واحد', 'واحد', 'اثنين', 'ما في حدا احد',
+    'من ٩ ل ٧', 'كل يوم؟', 'كل يوم الا', 'الجمعة مسكرين', 'تمام', '', null]) is(text, null);
+});
+
 test('the n8n version is the same code and returns the right fields', () => {
   const lib = fs.readFileSync(path.join(__dirname, 'arabic-chat-replies.js'), 'utf8');
   const node = fs.readFileSync(path.join(__dirname, 'n8n-code-node.js'), 'utf8');
@@ -133,5 +159,6 @@ test('the n8n version is the same code and returns the right fields', () => {
   assert.deepEqual(out.map((j) => j.number), [null, 2, null, null]);
   assert.deepEqual(out.map((j) => j.mobile), [null, null, '+962790000000', null]);
   assert.deepEqual(out[1].picks, ['Second option']);
+  assert.deepEqual(out.map((j) => j.days), [null, null, null, null]);
   assert.equal(out[0].from, 'x'); // the original fields stay
 });

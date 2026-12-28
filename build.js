@@ -23,6 +23,7 @@ return $input.all().map((item) => {
       picks: choice.picks.map((p) => p.label),
       not_on_menu: choice.rejected,
       mobile: readMobile(text, COUNTRY),
+      days: readDays(text),                          // ['sun', 'mon', ...] or null
     },
   };
 });
