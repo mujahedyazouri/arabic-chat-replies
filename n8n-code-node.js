@@ -1,7 +1,8 @@
 /**
  * arabic-chat-replies
  * Understand short Arabic replies in a chatbot: yes / no / stop, a number from
- * a menu, a mobile number, or the days a shop is open. One file, no dependencies.
+ * a menu, a mobile number, or the days and hours a shop is open. One file, no
+ * dependencies.
  *
  * Rule number one: when a reply is not clear, say so. The bot should ask again,
  * never guess a "yes".
@@ -392,6 +393,147 @@ function readDays(text) {
   return DAYS.filter((_, i) => open.has(i));
 }
 
+/* ---------- 6. Opening hours ---------- */
+
+// Hour words, without "ال". "ست" (also "lady") and "تمن" (also "price") stay out.
+const HOUR_WORDS = {
+  واحده: 1, وحده: 1, اولي: 1, تنتين: 2, ثنتين: 2, اتنين: 2, اثنين: 2, تانيه: 2, ثانيه: 2,
+  تلاته: 3, ثلاثه: 3, تالته: 3, ثالثه: 3, اربعه: 4, رابعه: 4, خمسه: 5, خامسه: 5, سته: 6, سادسه: 6,
+  سبعه: 7, سابعه: 7, تمانيه: 8, تمنيه: 8, ثمانيه: 8, تامنه: 8, ثامنه: 8, تسعه: 9, تاسعه: 9,
+  عشره: 10, عاشره: 10, احدعش: 11, حداعش: 11, طنعش: 12, اطنعش: 12, اتنعش: 12,
+};
+const PART_WORDS = {
+  morning: phrases(['ص', 'صباحا', 'الصبح', 'صبح', 'الصباح', 'am']),
+  noon: phrases(['الظهر', 'ظهرا', 'الضهر']),
+  afternoon: phrases(['العصر', 'عصرا']),
+  sunset: phrases(['المغرب']),
+  evening: phrases(['م', 'مساء', 'مساءا', 'المساء', 'المسا', 'pm']),
+  night: phrases(['بالليل', 'الليل', 'ليلا', 'باليل']),
+};
+// Which hours each part of the day can hold, and what they are on a 24-hour clock.
+// "12 مساء" is noon on a digital clock and midnight for many people: not listed, so it is not clear.
+const add12 = (hours) => Object.fromEntries(hours.map((h) => [h, h + 12]));
+const PART_HOURS = {
+  morning: { 12: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11 },
+  noon: { 11: 11, 12: 12, ...add12([1, 2, 3]) },
+  afternoon: add12([3, 4, 5]),
+  sunset: add12([5, 6, 7]),
+  evening: add12([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
+  night: { 12: 0, 1: 1, 2: 2, 3: 3, ...add12([7, 8, 9, 10, 11]) },
+};
+const MINUTE_WORDS = { ونص: 30, ونصف: 30, والنصف: 30, وربع: 15, والربع: 15, وتلت: 20, وثلث: 20, والثلث: 20 };
+const MINUS_WORDS = { ربع: -15, الربع: -15, تلت: -20, ثلث: -20, الثلث: -20 };
+const CLOSING = phrases(['بنسكر', 'نسكر', 'منسكر', 'بنغلق', 'نغلق', 'التسكير', 'الاغلاق']);
+const OPENING = phrases(['بنفتح', 'نفتح', 'منفتح', 'الفتح']);
+
+/** The words of one time, starting at words[i]: { minutes or half-known hour, next } or null. */
+function timeAt(words, i) {
+  const m = words[i].match(/^و?(لل|ل|ب|ع)?(\d{1,2})(?:h(\d{2}))?$/);
+  let hour;
+  let minute = 0;
+  let until = false;
+  if (m) {
+    hour = Number(m[2]);
+    minute = Number(m[3] || 0);
+    until = m[1] === 'ل' || m[1] === 'لل';
+  } else {
+    const w = words[i].match(/^(لل|ل(?!ل)|ال)?(.+)$/);
+    hour = own(HOUR_WORDS, w[2]);
+    if (hour === null) return null;
+    until = w[1] === 'لل' || w[1] === 'ل';
+    // "واحدة" and "اثنين" are also "one" and "Monday": an hour needs "ال", "until" or "the hour" next to it.
+    const before = words[i - 1] || '';
+    if (!w[1] && !UNTIL.has(before) && !/^(?:و?من|و?الساعه|ساعه|للساعه|عال?ساعه)$/.test(before) && !OPENING.has(before) && !CLOSING.has(before.replace(/^و/, ''))) return null;
+  }
+  if (hour > 24 || minute > 59) return null;
+  let next = i + 1;
+  if (!(m && m[3])) {
+    const plus = own(MINUTE_WORDS, words[next] || '');
+    const minus = words[next] === 'الا' ? own(MINUS_WORDS, words[next + 1] || '') : null;
+    if (plus !== null) { minute = plus; next += 1; } else if (minus !== null) { minute = minus; next += 2; }
+  }
+  const part = Object.keys(PART_WORDS).find((k) => PART_WORDS[k].has(words[next]));
+  return { hour, minute, part: part || null, until, written: !!(m && m[3]), next: part ? next + 1 : next };
+}
+
+/** One time on a 24-hour clock, in minutes, or null when morning or evening is not said. */
+function clockOf(time, clock24) {
+  let hour;
+  if (time.part && time.hour < 13) hour = own(PART_HOURS[time.part], time.hour);
+  else if (time.part && !/^(?:evening|night)$/.test(time.part)) hour = null; // "14 in the morning"
+  else hour = clock24 || time.hour > 12 || time.hour === 0 ? time.hour : null;
+  if (hour === null) return null;
+  const minutes = hour * 60 + time.minute;
+  return minutes < 0 ? minutes + 1440 : minutes;
+}
+
+const asClock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/**
+ * "من ٩ ونص الصبح ل ٧ المسا" -> { open: '09:30', close: '19:00' }
+ * For the answer to "what are your opening hours?". A close that is smaller than
+ * the open is after midnight. Returns null when morning or evening is not said
+ * ("من ٩ ل ٧"), when there are two shifts, or when a word is not understood: ask again.
+ */
+function readHours(text) {
+  if (/[?؟]/.test(String(text ?? ''))) return null;
+  const reply = stripPolite(normalizeArabic(latinDigits(String(text ?? '').normalize('NFKC'))
+    .replace(/24\s*\/\s*7/g, ' 24 ساعة ')
+    .replace(/(\d{1,2})\s*[:.٫]\s*(\d{2})(?!\d)/g, '$1h$2')
+    .replace(/\s*[-–—]\s*/g, ' ل ')
+    .replace(/(\d)(?=\p{Script=Arabic}|[ap]m\b)/giu, '$1 ')))
+    .replace(/(^|\s)و\s+(?=\S)/g, '$1و')
+    .replace(/(^|\s)لل?\s+(?=\S)/g, '$1ل ')
+    .replace(/(^|\s)(?:ما عدا|ماعدا|باستثنا|ما خلا)(?=\s)/g, '$1عدا');
+  if (!reply) return null;
+  const allDay = / (?:24 ساعه|علي مدار الساعه) /;
+  const always = allDay.test(` ${reply} `);
+  const words = ` ${reply} `.replace(allDay, ' ').trim().split(/\s+/).filter(Boolean);
+
+  const times = [];
+  let until = false; // "until", with its time still to come
+  for (let i = 0; i < words.length;) {
+    const w = words[i];
+    const bare = w.replace(/^و/, '');
+    const next = words[i + 1] || '';
+    const day = dayWord(w, words[i - 1]) || (/^و/.test(w) && dayWord(w, 'يوم')) || (words[i - 1] === 'عدا' && dayWord(w, 'يوم'));
+    const time = day && !/^(?:الساعه|ساعه)$/.test(words[i - 1] || '') ? null : timeAt(words, i);
+    if (time) {
+      if (times.length !== (until || time.until ? 1 : 0)) return null; // two shifts, or an end with no start
+      times.push(time);
+      until = false;
+      i = time.next;
+    } else if (day) {
+      until = false;
+      i++;
+    } else if (UNTIL.has(w) || w === 'للساعه') {
+      if (!next) return null;
+      until = true;
+      i++;
+    } else if (CLOSING.has(bare)) {
+      until = true;
+      i++;
+    } else if (w === 'عدا' || w === 'الا') {
+      if (next !== 'يوم' && !dayWord(next, 'يوم')) return null;
+      i++;
+    } else if (w === 'ليوم' || OPENING.has(bare) || AROUND_DAYS.has(w) || AROUND_DAYS.has(bare)) {
+      if (Object.values(PART_WORDS).some((set) => set.has(w))) return null; // "in the morning", with no hour
+      i++;
+    } else {
+      return null;
+    }
+  }
+  if (until) return null;
+  if (always) return times.length ? null : { open: '00:00', close: '24:00' };
+  if (times.length !== 2) return null;
+  const clock24 = times.some((t) => !t.part && (t.hour > 12 || t.hour === 0));
+  // "من 13 ل 5": the 5 is probably 17:00, but it is not said. "22:00 - 02:00" is clear.
+  if (clock24 && !times[1].part && !times[1].written && times[1].hour < 13) return null;
+  const [open, close] = times.map((t) => clockOf(t, clock24));
+  if (open === null || close === null || open === close || open >= 1440 || close > 1440) return null;
+  return { open: asClock(open), close: asClock(close) };
+}
+
 /* ---------- n8n: change these three lines, then connect the node ---------- */
 
 const TEXT_FIELD = 'message';                        // the field with the customer's reply
@@ -410,6 +552,7 @@ return $input.all().map((item) => {
       not_on_menu: choice.rejected,
       mobile: readMobile(text, COUNTRY),
       days: readDays(text),                          // ['sun', 'mon', ...] or null
+      hours: readHours(text),                        // { open: '09:00', close: '19:00' } or null
     },
   };
 });

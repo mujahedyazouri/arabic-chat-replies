@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  latinDigits, normalizeArabic, readAnswer, readNumber, readNumbers, readChoices, readMobile, readDays,
+  latinDigits, normalizeArabic, readAnswer, readNumber, readNumbers, readChoices, readMobile, readDays, readHours,
 } = require('./arabic-chat-replies.js');
 
 test('one spelling for every reply', () => {
@@ -147,6 +147,38 @@ test('days of the week', () => {
     'من ٩ ل ٧', 'كل يوم؟', 'كل يوم الا', 'الجمعة مسكرين', 'تمام', '', null]) is(text, null);
 });
 
+test('opening hours', () => {
+  const is = (text, hours) => assert.deepEqual(readHours(text), hours && { open: hours.split(' ')[0], close: hours.split(' ')[1] }, String(text));
+  is('من ٩ الصبح ل ٧ المسا', '09:00 19:00');
+  is('من ٩ ونص الصبح لـ ٧ المسا', '09:30 19:00');
+  is('9ص-5م', '09:00 17:00');
+  is('9am - 5pm', '09:00 17:00');
+  is('من ١٠:٣٠ صباحاً حتى ١٠ مساءً', '10:30 22:00');
+  is('من التاسعة صباحا حتى السابعة مساء', '09:00 19:00');
+  is('من الساعة تسعة الصبح للساعة خمسة العصر', '09:00 17:00');
+  is('من ٨ الا ربع الصبح ل ٣ العصر', '07:45 15:00');
+  is('من ١٢ الظهر ل ١٢ بالليل', '12:00 00:00');
+  is('من ٤ العصر ل ٢ بالليل', '16:00 02:00');
+  is('من وحدة الظهر ل ٩ بالليل', '13:00 21:00');
+  is('بنفتح ٩ الصبح وبنسكر ٨ المسا', '09:00 20:00');
+  is('09:00 - 22:00', '09:00 22:00');
+  is('من 10 ل 22', '10:00 22:00');
+  is('22:00 - 02:00', '22:00 02:00');
+  is('من ٩ صباحا ل ٦ مساءا', '09:00 18:00');
+  is('مفتوح ٢٤ ساعة', '00:00 24:00');
+  is('24/7', '00:00 24:00');
+  is('مفتوحين على مدار الساعة', '00:00 24:00');
+  // Days in the same message are stepped over.
+  is('من السبت للخميس من ٩ الصبح ل ٧ المسا', '09:00 19:00');
+  is('كل يوم ما عدا الجمعة من 10 الصبح ل 10 المسا', '10:00 22:00');
+  is('من ٩ ص ل ٥ م من الأحد للخميس', '09:00 17:00');
+  is('الاحد والاثنين من 9 الصبح ل 5 المسا', '09:00 17:00');
+  // Not clear, so ask again.
+  for (const text of ['من ٩ ل ٧', 'من ٩ الصبح ل ٧', 'من ٩ ل ٧ المسا', '09:00 - 05:00', 'من 13 ل 5', 'من ٩ الصبح', 'لحد ٧ المسا', 'من ١٢ الظهر ل ١٢ مساء',
+    'من ٩ الصبح ل ١ الظهر ومن ٤ العصر ل ٩ المسا', 'السبت من 9 ص ل 5 م والاثنين من 10 ص ل 6 م', 'من ٩ الصبح ل ٧ المسا؟', 'خلال ٢٤ ساعة',
+    'حوالي ٩ الصبح ل ٧ المسا', 'من الصبح للمسا', 'كل يوم', 'من ٢٥ ص ل ٥ م', 'من 9:75 ص ل 5 م', 'مش من ٩ الصبح ل ٧ المسا', 'من ٩ الصبح ل ٩ الصبح', '9', 'تمام', '', null]) is(text, null);
+});
+
 test('the n8n version is the same code and returns the right fields', () => {
   const lib = fs.readFileSync(path.join(__dirname, 'arabic-chat-replies.js'), 'utf8');
   const node = fs.readFileSync(path.join(__dirname, 'n8n-code-node.js'), 'utf8');
@@ -160,5 +192,6 @@ test('the n8n version is the same code and returns the right fields', () => {
   assert.deepEqual(out.map((j) => j.mobile), [null, null, '+962790000000', null]);
   assert.deepEqual(out[1].picks, ['Second option']);
   assert.deepEqual(out.map((j) => j.days), [null, null, null, null]);
+  assert.deepEqual(out.map((j) => j.hours), [null, null, null, null]);
   assert.equal(out[0].from, 'x'); // the original fields stay
 });

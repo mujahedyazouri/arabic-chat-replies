@@ -24,6 +24,7 @@ return $input.all().map((item) => {
       not_on_menu: choice.rejected,
       mobile: readMobile(text, COUNTRY),
       days: readDays(text),                          // ['sun', 'mon', ...] or null
+      hours: readHours(text),                        // { open: '09:00', close: '19:00' } or null
     },
   };
 });
